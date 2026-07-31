@@ -1,6 +1,28 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 export default function HealthcarePlatform() {
+  const [selectedLanguage, setSelectedLanguage] = useState('English');
+  const [uploadedFileName, setUploadedFileName] = useState('No file selected');
+  const [isUploading, setIsUploading] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
+
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setUploadedFileName(file.name);
+      setIsUploading(true);
+      window.setTimeout(() => {
+        setIsUploading(false);
+        setVideoReady(true);
+      }, 1200);
+    }
+  };
+
+  const languages = [
+    'English', 'Hindi', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Arabic', 'French', 'Spanish', 'German'
+  ];
+
   return (
     <div className="bg-background text-on-surface font-body-md overflow-x-hidden custom-scrollbar">
       {/* Top Navigation Bar */}
@@ -17,11 +39,11 @@ export default function HealthcarePlatform() {
           </div>
           {/* Desktop Menu */}
           <div className="hidden md:flex items-center gap-8">
+            <Link className="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors" to="/platform">
+              Platform
+            </Link>
             <a className="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors" href="#features">
               Features
-            </a>
-            <a className="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors" href="#about">
-              About
             </a>
             <Link className="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors" to="/login">
               Login
@@ -34,49 +56,7 @@ export default function HealthcarePlatform() {
       </header>
 
       <main>
-        {/* Hero Section */}
-        <section className="relative min-h-[795px] flex items-center hero-gradient overflow-hidden px-margin-mobile md:px-margin-desktop">
-          {/* Background Decorative Elements */}
-          <div className="absolute top-[-10%] right-[-10%] w-[600px] h-[600px] bg-secondary-container opacity-20 rounded-full blur-[120px] pointer-events-none"></div>
-          <div className="absolute bottom-[-10%] left-[-5%] w-[400px] h-[400px] bg-primary-fixed opacity-30 rounded-full blur-[100px] pointer-events-none"></div>
-          <div className="max-w-container-max mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-12 items-center relative z-10 py-12 md:py-20">
-            {/* Text Content */}
-            <div className="flex flex-col items-start space-y-8">
-              <div className="inline-flex items-center gap-2 px-4 py-2 bg-secondary-container text-on-secondary-container rounded-full font-label-md text-caption">
-                <span className="material-symbols-outlined text-[18px]">verified</span>
-                <span>AI-Powered Medical Guidance</span>
-              </div>
-              <h1 className="font-headline-xl text-[40px] md:text-headline-xl text-on-background max-w-[18ch]">
-                Understand Your Health, <span className="text-primary">One Video at a Time.</span>
-              </h1>
-              <p className="font-body-lg text-body-lg text-on-surface-variant max-w-[50ch]">
-                Simplifying complex medical information using advanced AI. Upload your reports or ask questions to receive clear, empathetic video explanations tailored for you.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-                <Link to="/login" className="bg-primary text-on-primary h-[56px] px-8 rounded-full font-label-md text-label-md flex items-center justify-center gap-2 hover:shadow-lg active:scale-95 transition-all">
-                  Get Started
-                  <span className="material-symbols-outlined">arrow_forward</span>
-                </Link>
-                <a href="#features" className="border-2 border-primary text-primary bg-transparent h-[56px] px-8 rounded-full font-label-md text-label-md flex items-center justify-center gap-2 hover:bg-surface-container-low transition-all">
-                  Learn More
-                </a>
-              </div>
-            </div>
-            {/* Visual Content */}
-            <div className="relative w-full aspect-square lg:aspect-video flex items-center justify-center">
-              <div className="absolute inset-0 bg-white/40 rounded-[40px] blur-3xl transform rotate-3 scale-95"></div>
-              <div className="relative w-full h-full rounded-[32px] overflow-hidden shadow-2xl border border-white/50 group">
-                <img
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  alt="A clean, high-end healthcare illustration"
-                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuDfdD3A_JkvIIK1yx9Dl9j-knxHgR_ImI97eElzzJWJNQx1XxnEnatsNre46coH5WuNCjmPaxlxcO7FiqqiDAG4L5qCvvVZ9lRlWRzM4u6GUBVsYFk_egmhvtfsHWAQ0MLMzCgBIEO3HGvuMG_FcBMDDu7L5XJKD-q0KWZLOAdJNhlvi_h635Cox4hBaqV4_gvQuiygEmIY0WR26A9T6ivEFVyC73fUc3F5SHBb3zAVhk5xRz9R40yO"
-                />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Features Bento Grid */}
+        {/* Upload-first experience */}
         <section className="py-24 px-margin-mobile md:px-margin-desktop bg-surface max-w-container-max mx-auto" id="features">
           <div className="text-center mb-16 space-y-4">
             <h2 className="font-headline-lg text-headline-lg text-on-background">Healthcare Reimagined</h2>
@@ -84,6 +64,7 @@ export default function HealthcarePlatform() {
               Our AI platform combines medical expertise with cutting-edge visual technology to bridge the gap between complex data and human understanding.
             </p>
           </div>
+
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 h-auto md:h-[600px]">
             <div className="md:col-span-7 bg-primary-container p-8 md:p-12 rounded-[32px] text-on-primary-container relative overflow-hidden flex flex-col justify-end group">
               <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-20 -mt-20"></div>
@@ -105,8 +86,112 @@ export default function HealthcarePlatform() {
               </div>
             </div>
           </div>
+
+          <div className="mt-10 grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-6">
+            <div className="rounded-[32px] border border-outline-variant bg-surface p-8 shadow-sm">
+              <div className="flex items-center gap-3 mb-6">
+                <span className="material-symbols-outlined text-primary text-3xl">cloud_upload</span>
+                <h3 className="font-headline-md text-on-surface">Upload prescription or report</h3>
+              </div>
+
+              <div className="rounded-2xl border border-dashed border-primary/40 bg-primary-container/30 p-6 text-center">
+                <label className="flex cursor-pointer flex-col items-center justify-center gap-2">
+                  <span className="material-symbols-outlined text-4xl text-primary">upload_file</span>
+                  <span className="font-label-md text-on-surface">Upload PDF, image, or text report</span>
+                  <span className="text-sm text-on-surface-variant">Supports prescription uploads and medical notes</span>
+                  <input type="file" className="hidden" accept=".pdf,.png,.jpg,.jpeg,.txt" onChange={handleFileUpload} />
+                </label>
+              </div>
+
+              <div className="mt-6 rounded-2xl bg-surface-container-high p-4">
+                <label className="mb-2 block text-sm font-semibold uppercase tracking-[0.2em] text-on-surface-variant">Choose language</label>
+                <select
+                  value={selectedLanguage}
+                  onChange={(event) => setSelectedLanguage(event.target.value)}
+                  className="w-full rounded-xl border border-outline-variant bg-surface px-4 py-3 text-sm text-on-surface outline-none"
+                >
+                  {languages.map((language) => (
+                    <option key={language} value={language}>
+                      {language}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-container-low p-4">
+                <p className="text-sm text-on-surface-variant">
+                  <span className="font-semibold text-on-surface">Selected file:</span> {uploadedFileName}
+                </p>
+                <button className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary">
+                  {isUploading ? 'Processing...' : `Generate video in ${selectedLanguage}`}
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-[32px] border border-outline-variant bg-surface p-8 shadow-sm">
+              <div className="flex items-center gap-3 mb-6">
+                <span className="material-symbols-outlined text-secondary text-3xl">smart_display</span>
+                <h3 className="font-headline-md text-on-surface">Generated videos</h3>
+              </div>
+
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-label-md text-on-surface">Medication Guide</p>
+                      <p className="text-sm text-on-surface-variant">English • 2:45</p>
+                    </div>
+                    <span className="rounded-full bg-secondary-container px-3 py-1 text-sm text-on-secondary-container">Ready</span>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-label-md text-on-surface">Prescription Review</p>
+                      <p className="text-sm text-on-surface-variant">Tamil • 1:58</p>
+                    </div>
+                    <span className="rounded-full bg-primary-container px-3 py-1 text-sm text-on-primary-container">New</span>
+                  </div>
+                </div>
+
+                {videoReady && (
+                  <div className="rounded-2xl border border-primary/40 bg-primary-container/20 p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="font-label-md text-on-surface">Latest Upload Video</p>
+                        <p className="text-sm text-on-surface-variant">{selectedLanguage} • 2:10</p>
+                      </div>
+                      <span className="rounded-full bg-primary px-3 py-1 text-sm text-on-primary">Generated</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </section>
       </main>
+
+      <nav className="md:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 pb-6 pt-2 bg-surface border-t border-outline-variant shadow-[0px_-4px_12px_rgba(0,0,0,0.05)] rounded-t-xl">
+        <Link className="flex flex-col items-center justify-center rounded-full px-4 py-1 text-on-surface-variant active:scale-90 transition-transform duration-200" to="/">
+          <span className="material-symbols-outlined">home</span>
+          <span className="font-label-md text-caption">Home</span>
+        </Link>
+        <Link className="flex flex-col items-center justify-center rounded-full bg-primary-container px-4 py-1 text-on-primary-container active:scale-90 transition-transform duration-200" to="/platform">
+          <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>
+            cloud_upload
+          </span>
+          <span className="font-label-md text-caption">Platform</span>
+        </Link>
+        <Link className="flex flex-col items-center justify-center rounded-full px-4 py-1 text-on-surface-variant active:scale-90 transition-transform duration-200" to="/videos">
+          <span className="material-symbols-outlined">smart_display</span>
+          <span className="font-label-md text-caption">Videos</span>
+        </Link>
+        <Link className="flex flex-col items-center justify-center rounded-full px-4 py-1 text-on-surface-variant active:scale-90 transition-transform duration-200" to="/complete-profile">
+          <span className="material-symbols-outlined">person</span>
+          <span className="font-label-md text-caption">Profile</span>
+        </Link>
+      </nav>
 
       {/* Footer */}
       <footer className="bg-surface-container-low pt-20 pb-margin-mobile md:pb-12 px-margin-mobile md:px-margin-desktop border-t border-outline-variant">

@@ -1,5 +1,25 @@
 @import "tailwindcss";
 
+:root {
+  color-scheme: light;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: #f8f9ff;
+  color: #0d1c2e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 @theme {
   --color-primary-fixed: #d8e2ff;
   --color-surface: #f8f9ff;

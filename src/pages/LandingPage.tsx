@@ -17,11 +17,11 @@ export default function LandingPage() {
           </div>
           {/* Desktop Menu */}
           <div className="hidden md:flex items-center gap-8">
+            <Link className="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors" to="/platform">
+              Platform
+            </Link>
             <a className="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors" href="#features">
               Features
-            </a>
-            <a className="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors" href="#about">
-              About
             </a>
             <Link className="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors" to="/login">
               Login
@@ -61,9 +61,9 @@ export default function LandingPage() {
                   Get Started
                   <span className="material-symbols-outlined">arrow_forward</span>
                 </Link>
-                <a href="#features" className="border-2 border-primary text-primary bg-transparent h-[56px] px-8 rounded-full font-label-md text-label-md flex items-center justify-center gap-2 hover:bg-surface-container-low transition-all">
-                  Learn More
-                </a>
+                <Link to="/platform" className="border-2 border-primary text-primary bg-transparent h-[56px] px-8 rounded-full font-label-md text-label-md flex items-center justify-center gap-2 hover:bg-surface-container-low transition-all">
+                  Explore Platform
+                </Link>
               </div>
               {/* Trust Metrics */}
               <div className="flex items-center gap-6 pt-4 border-t border-outline-variant w-full">
@@ -187,9 +187,9 @@ export default function LandingPage() {
                 <Link to="/login" className="bg-primary-container text-on-primary-container h-[64px] px-10 rounded-full font-label-md text-[18px] hover:scale-105 transition-transform active:scale-95 w-full sm:w-auto flex items-center justify-center">
                   Create Free Account
                 </Link>
-                <a href="#features" className="bg-white/10 backdrop-blur-md text-white border border-white/20 h-[64px] px-10 rounded-full font-label-md text-[18px] hover:bg-white/20 transition-all w-full sm:w-auto flex items-center justify-center">
-                  View Demo
-                </a>
+                <Link to="/platform" className="bg-white/10 backdrop-blur-md text-white border border-white/20 h-[64px] px-10 rounded-full font-label-md text-[18px] hover:bg-white/20 transition-all w-full sm:w-auto flex items-center justify-center">
+                  View Platform
+                </Link>
               </div>
               <p className="font-caption opacity-60">Highly encrypted. Your data privacy is our #1 priority.</p>
             </div>
