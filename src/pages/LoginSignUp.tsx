@@ -1,30 +1,76 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getAuthState, setAuthState } from '../utils/auth';
+import { login, signup } from '../lib/api';
 
 export default function LoginSignUp() {
   const [isLogin, setIsLogin] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
-    const authState = getAuthState();
-    if (authState.authenticated) {
-      if (authState.profileComplete) {
-        navigate('/dashboard', { replace: true });
-      } else {
-        navigate('/complete-profile', { replace: true });
+    const token = localStorage.getItem('mediguide-token');
+    if (!token) return;
+
+    void (async () => {
+      try {
+        const response = await fetch('/api/auth/me', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (data.user?.profileComplete) {
+          navigate('/dashboard', { replace: true });
+        } else {
+          navigate('/complete-profile', { replace: true });
+        }
+      } catch {
+        localStorage.removeItem('mediguide-token');
       }
-    }
+    })();
   }, [navigate]);
 
-  const continueToNextStep = () => {
-    setAuthState({ authenticated: true, profileComplete: false });
-    navigate('/complete-profile');
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setIsSubmitting(true);
+
+    try {
+      if (isLogin) {
+        const response = await login(email, password);
+        if (response.user?.profileComplete) {
+          navigate('/dashboard', { replace: true });
+          return;
+        }
+      } else {
+        await signup(name, email, password);
+      }
+      navigate('/complete-profile', { replace: true });
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to complete request.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    continueToNextStep();
+  const continueToNextStep = async () => {
+    setErrorMessage('');
+    setIsSubmitting(true);
+    try {
+      const response = await login('demo@mediguide.app', 'demo1234');
+      if (response.user?.profileComplete) {
+        navigate('/dashboard', { replace: true });
+        return;
+      }
+      navigate('/complete-profile', { replace: true });
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to continue.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -67,6 +113,8 @@ export default function LoginSignUp() {
                     placeholder="name@example.com"
                     required
                     type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
                   />
                 </div>
                 <div className="space-y-2">
@@ -84,10 +132,13 @@ export default function LoginSignUp() {
                     placeholder="••••••••"
                     required
                     type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
                   />
                 </div>
-                <button className="w-full h-[56px] bg-primary text-on-primary font-label-md rounded-full shadow-lg hover:shadow-primary/20 hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2" type="submit">
-                  Sign In
+                {errorMessage ? <p className="rounded-xl bg-error/10 px-4 py-3 text-sm text-error">{errorMessage}</p> : null}
+                <button disabled={isSubmitting} className="w-full h-[56px] bg-primary text-on-primary font-label-md rounded-full shadow-lg hover:shadow-primary/20 hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-70" type="submit">
+                  {isSubmitting ? 'Signing in...' : 'Sign In'}
                 </button>
               </form>
 
@@ -127,19 +178,19 @@ export default function LoginSignUp() {
                   <label className="font-label-md text-label-md text-on-surface block px-1" htmlFor="signup-name">
                     Full Name
                   </label>
-                  <input className="w-full h-[56px] px-4 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none text-body-md" id="signup-name" placeholder="John Doe" required type="text" />
+                  <input className="w-full h-[56px] px-4 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none text-body-md" id="signup-name" placeholder="John Doe" required type="text" value={name} onChange={(event) => setName(event.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <label className="font-label-md text-label-md text-on-surface block px-1" htmlFor="signup-email">
                     Email Address
                   </label>
-                  <input className="w-full h-[56px] px-4 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none text-body-md" id="signup-email" placeholder="name@example.com" required type="email" />
+                  <input className="w-full h-[56px] px-4 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none text-body-md" id="signup-email" placeholder="name@example.com" required type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <label className="font-label-md text-label-md text-on-surface block px-1" htmlFor="signup-password">
                     Create Password
                   </label>
-                  <input className="w-full h-[56px] px-4 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none text-body-md" id="signup-password" placeholder="Min. 8 characters" required type="password" />
+                  <input className="w-full h-[56px] px-4 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none text-body-md" id="signup-password" placeholder="Min. 8 characters" required type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
                 </div>
                 <div className="flex items-start gap-3 px-1 py-2">
                   <input className="mt-1 w-5 h-5 rounded border-outline-variant text-primary focus:ring-primary" id="terms" required type="checkbox" />
@@ -150,8 +201,9 @@ export default function LoginSignUp() {
                     <a className="text-primary underline" href="#">Privacy Policy</a>.
                   </label>
                 </div>
-                <button className="w-full h-[56px] bg-primary text-on-primary font-label-md rounded-full shadow-lg hover:shadow-primary/20 hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2" type="submit">
-                  Create Account
+                {errorMessage ? <p className="rounded-xl bg-error/10 px-4 py-3 text-sm text-error">{errorMessage}</p> : null}
+                <button disabled={isSubmitting} className="w-full h-[56px] bg-primary text-on-primary font-label-md rounded-full shadow-lg hover:shadow-primary/20 hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-70" type="submit">
+                  {isSubmitting ? 'Creating account...' : 'Create Account'}
                 </button>
               </form>
 

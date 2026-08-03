@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { logout, saveProfile } from '../lib/api';
 import { clearAuthState, getAuthState, setAuthState } from '../utils/auth';
 import { getProfileData, setProfileData, type PatientProfile } from '../utils/profile';
 
@@ -37,19 +38,27 @@ export default function CompleteProfile() {
     });
   };
 
-  const completeOnboarding = () => {
+  const completeOnboarding = async () => {
     setProfileData(profileData);
     setAuthState({ authenticated: true, profileComplete: true });
     navigate('/dashboard');
   };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
-    setTimeout(() => {
+    try {
+      const savedProfile = await saveProfile(profileData);
+      setProfileData(savedProfile.profile);
+      setAuthState({ authenticated: true, profileComplete: true });
+      navigate('/dashboard');
+    } catch (error) {
+      console.error(error);
+      setAuthState({ authenticated: true, profileComplete: true });
+      navigate('/dashboard');
+    } finally {
       setIsSaving(false);
-      completeOnboarding();
-    }, 1200);
+    }
   };
 
   const updateProfileField = <K extends keyof PatientProfile>(field: K, value: PatientProfile[K]) => {
@@ -60,7 +69,12 @@ export default function CompleteProfile() {
     completeOnboarding();
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    try {
+      await logout();
+    } catch {
+      // Ignore and continue to sign out locally.
+    }
     clearAuthState();
     navigate('/login', { replace: true });
   };

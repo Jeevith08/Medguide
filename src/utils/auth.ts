@@ -11,14 +11,15 @@ export function getAuthState(): AuthState {
   }
 
   try {
+    const token = window.localStorage.getItem('mediguide-token');
     const savedState = window.localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!savedState) {
+    if (!savedState && !token) {
       return { authenticated: false, profileComplete: false };
     }
 
-    const parsed = JSON.parse(savedState) as Partial<AuthState>;
+    const parsed = savedState ? (JSON.parse(savedState) as Partial<AuthState>) : {};
     return {
-      authenticated: Boolean(parsed.authenticated),
+      authenticated: Boolean(token) || Boolean(parsed.authenticated),
       profileComplete: Boolean(parsed.profileComplete),
     };
   } catch {
@@ -40,4 +41,5 @@ export function clearAuthState() {
   }
 
   window.localStorage.removeItem(AUTH_STORAGE_KEY);
+  window.localStorage.removeItem('mediguide-token');
 }

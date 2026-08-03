@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { generateVideo, getVideos, logout } from '../lib/api';
 import { clearAuthState, getAuthState } from '../utils/auth';
 import { getProfileData } from '../utils/profile';
 
@@ -12,6 +13,7 @@ export default function PatientDashboard() {
   const [selectedLanguage, setSelectedLanguage] = useState(profileData.preferredLanguage);
   const [uploadedFileName, setUploadedFileName] = useState('No file selected');
   const [currentDateTime, setCurrentDateTime] = useState(new Date());
+  const [, setVideoHistory] = useState<any[]>([]);
 
   const formatDayMonth = (date: Date) => ({
     day: date.getDate().toString(),
@@ -61,6 +63,17 @@ export default function PatientDashboard() {
     return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    void (async () => {
+      try {
+        const response = await getVideos();
+        setVideoHistory(response.videos || []);
+      } catch {
+        setVideoHistory([]);
+      }
+    })();
+  }, []);
+
   const formattedDateLabel = currentDateTime.toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
@@ -87,7 +100,12 @@ export default function PatientDashboard() {
     setReminders([...reminders, newRem]);
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    try {
+      await logout();
+    } catch {
+      // Ignore and continue to sign out locally.
+    }
     clearAuthState();
     navigate('/login', { replace: true });
   };
@@ -101,14 +119,19 @@ export default function PatientDashboard() {
     }
   };
 
-  const handleGenerateVideo = () => {
+  const handleGenerateVideo = async () => {
     if (!uploadedFileName || uploadedFileName === 'No file selected') {
       return;
     }
 
     setIsGenerating(true);
-    window.setTimeout(() => {
-      setIsGenerating(false);
+    try {
+      const response = await generateVideo({
+        language: selectedLanguage,
+        fileName: uploadedFileName,
+        title: `${profileData.fullName || 'Patient'} Guide`,
+      });
+      setVideoHistory((prev) => [response.video, ...prev]);
       const today = formatDayMonth(currentDateTime);
       setReminders((prev) => [
         {
@@ -123,7 +146,11 @@ export default function PatientDashboard() {
         },
         ...prev,
       ]);
-    }, 1800);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
 const languages = [

@@ -1,36 +1,20 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-
-const videoHistory = [
-  {
-    id: 1,
-    title: 'Medication Guide',
-    language: 'English',
-    duration: '2:45',
-    date: 'Today, 9:30 AM',
-    status: 'Ready',
-    badgeClass: 'bg-secondary-container text-on-secondary-container',
-  },
-  {
-    id: 2,
-    title: 'Prescription Review',
-    language: 'Tamil',
-    duration: '1:58',
-    date: 'Yesterday, 7:10 PM',
-    status: 'New',
-    badgeClass: 'bg-primary-container text-on-primary-container',
-  },
-  {
-    id: 3,
-    title: 'Lab Results Summary',
-    language: 'Hindi',
-    duration: '3:12',
-    date: 'Jul 28, 2026',
-    status: 'Shared',
-    badgeClass: 'bg-surface-container-high text-on-surface',
-  },
-];
+import { getVideos } from '../lib/api';
 
 export default function VideosPage() {
+  const [videoHistory, setVideoHistory] = useState<any[]>([]);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const response = await getVideos();
+        setVideoHistory(response.videos || []);
+      } catch {
+        setVideoHistory([]);
+      }
+    })();
+  }, []);
   return (
     <div className="min-h-screen bg-background text-on-surface">
       <header className="sticky top-0 z-40 border-b border-outline-variant/50 bg-surface">
@@ -60,32 +44,44 @@ export default function VideosPage() {
               </p>
             </div>
             <div className="rounded-full bg-primary-container px-4 py-2 text-sm font-semibold text-on-primary-container">
-              3 videos generated
+              {videoHistory.length} video{videoHistory.length === 1 ? '' : 's'} generated
             </div>
           </div>
 
           <div className="mt-8 space-y-4">
-            {videoHistory.map((video) => (
-              <div key={video.id} className="flex flex-col gap-4 rounded-[24px] border border-outline-variant/50 bg-surface-container-low p-5 md:flex-row md:items-center md:justify-between">
-                <div className="flex items-start gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                    <span className="material-symbols-outlined">smart_display</span>
+            {videoHistory.length > 0 ? (
+              videoHistory.map((video) => {
+                const badgeClass = video.status === 'Ready'
+                  ? 'bg-secondary-container text-on-secondary-container'
+                  : 'bg-primary-container text-on-primary-container';
+
+                return (
+                  <div key={video.id} className="flex flex-col gap-4 rounded-[24px] border border-outline-variant/50 bg-surface-container-low p-5 md:flex-row md:items-center md:justify-between">
+                    <div className="flex items-start gap-4">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                        <span className="material-symbols-outlined">smart_display</span>
+                      </div>
+                      <div>
+                        <h2 className="font-headline-md text-on-surface">{video.title}</h2>
+                        <p className="mt-1 text-sm text-on-surface-variant">
+                          {video.language} • {video.duration || '2:10'} • {new Date(video.createdAt).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className={`rounded-full px-3 py-1 text-sm font-semibold ${badgeClass}`}>{video.status}</span>
+                      <button className="rounded-full border border-outline-variant px-4 py-2 text-sm font-semibold text-on-surface-variant">
+                        Open
+                      </button>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="font-headline-md text-on-surface">{video.title}</h2>
-                    <p className="mt-1 text-sm text-on-surface-variant">
-                      {video.language} • {video.duration} • {video.date}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className={`rounded-full px-3 py-1 text-sm font-semibold ${video.badgeClass}`}>{video.status}</span>
-                  <button className="rounded-full border border-outline-variant px-4 py-2 text-sm font-semibold text-on-surface-variant">
-                    Open
-                  </button>
-                </div>
+                );
+              })
+            ) : (
+              <div className="rounded-[24px] border border-dashed border-outline-variant bg-surface-container-low p-6 text-center text-on-surface-variant">
+                No videos yet. Generate your first prescription guide from the platform page.
               </div>
-            ))}
+            )}
           </div>
         </section>
       </main>
