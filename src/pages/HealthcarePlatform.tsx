@@ -1,27 +1,73 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { sendPrescriptionToWebhook } from '../lib/api';
+import { getHistory, type HistoryItem } from '../utils/history';
+import { getAuthState } from '../utils/auth';
 
 export default function HealthcarePlatform() {
+  const navigate = useNavigate();
   const [selectedLanguage, setSelectedLanguage] = useState('English');
   const [uploadedFileName, setUploadedFileName] = useState('No file selected');
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [videoReady, setVideoReady] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [recentHistory, setRecentHistory] = useState<HistoryItem[]>([]);
+
+  useEffect(() => {
+    setRecentHistory(getHistory());
+  }, []);
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const authState = getAuthState();
+    if (!authState.authenticated) {
+      navigate('/login', { state: { message: 'Please sign in or create an account to upload prescriptions.' } });
+      return;
+    }
     const file = event.target.files?.[0];
     if (file) {
+      setUploadedFile(file);
       setUploadedFileName(file.name);
-      setIsUploading(true);
-      window.setTimeout(() => {
-        setIsUploading(false);
-        setVideoReady(true);
-      }, 1200);
+      setErrorMessage('');
+    }
+  };
+
+  const handleGenerate = async () => {
+    const authState = getAuthState();
+    if (!authState.authenticated) {
+      navigate('/login', { state: { message: 'Please sign in or create an account to generate audio guides.' } });
+      return;
+    }
+
+    if (!uploadedFile) {
+      setErrorMessage('Please select a file first.');
+      return;
+    }
+
+    setIsUploading(true);
+    setErrorMessage('');
+    try {
+      const result = await sendPrescriptionToWebhook({
+        file: uploadedFile,
+        language: selectedLanguage,
+      });
+
+      navigate('/output', {
+        state: {
+          data: result,
+          fileName: uploadedFile.name,
+          language: selectedLanguage,
+        },
+      });
+    } catch (error) {
+      console.error(error);
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to process prescription.');
+    } finally {
+      setIsUploading(false);
     }
   };
 
   const languages = [
-    'English', 'Hindi', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Arabic', 'French', 'Spanish', 'German'
-  ];
+    'English', 'Hindi', 'Tamil'];
 
   return (
     <div className="bg-background text-on-surface font-body-md overflow-x-hidden custom-scrollbar">
@@ -65,27 +111,7 @@ export default function HealthcarePlatform() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 h-auto md:h-[600px]">
-            <div className="md:col-span-7 bg-primary-container p-8 md:p-12 rounded-[32px] text-on-primary-container relative overflow-hidden flex flex-col justify-end group">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-20 -mt-20"></div>
-              <div className="relative z-10 space-y-4">
-                <span className="material-symbols-outlined text-4xl" style={{ fontVariationSettings: "'FILL' 1" }}>
-                  smart_display
-                </span>
-                <h3 className="font-headline-md text-headline-md">Personalized Video Synthesis</h3>
-                <p className="font-body-md opacity-90 max-w-[40ch]">Transform dry lab results into engaging, easy-to-digest video explainers featuring specialized AI health coaches.</p>
-              </div>
-            </div>
-            <div className="md:col-span-5 bg-secondary-container p-8 rounded-[32px] flex flex-col justify-between group hover:shadow-xl transition-shadow">
-              <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-secondary mb-6">
-                <span className="material-symbols-outlined text-3xl">upload_file</span>
-              </div>
-              <div className="space-y-2">
-                <h3 className="font-headline-md text-headline-md text-on-secondary-container">Instant Scanning</h3>
-                <p className="font-body-md text-on-secondary-container opacity-80">Simply upload your PDF reports or photos of medical documents for immediate AI processing.</p>
-              </div>
-            </div>
-          </div>
+
 
           <div className="mt-10 grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-6">
             <div className="rounded-[32px] border border-outline-variant bg-surface p-8 shadow-sm">
@@ -122,48 +148,74 @@ export default function HealthcarePlatform() {
                 <p className="text-sm text-on-surface-variant">
                   <span className="font-semibold text-on-surface">Selected file:</span> {uploadedFileName}
                 </p>
-                <button className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary">
-                  {isUploading ? 'Processing...' : `Generate video in ${selectedLanguage}`}
+                <button
+                  onClick={handleGenerate}
+                  disabled={isUploading || !uploadedFile}
+                  className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary hover:opacity-90 disabled:opacity-50 transition-all flex items-center gap-2"
+                >
+                  {isUploading ? (
+                    <>
+                      <span className="material-symbols-outlined text-sm animate-spin">sync</span>
+                      Processing webhook...
+                    </>
+                  ) : (
+                    `Generate voice & explanation in ${selectedLanguage}`
+                  )}
                 </button>
               </div>
+              {errorMessage && (
+                <p className="mt-3 text-xs text-error bg-error/10 p-3 rounded-xl">{errorMessage}</p>
+              )}
             </div>
 
             <div className="rounded-[32px] border border-outline-variant bg-surface p-8 shadow-sm">
-              <div className="flex items-center gap-3 mb-6">
-                <span className="material-symbols-outlined text-secondary text-3xl">smart_display</span>
-                <h3 className="font-headline-md text-on-surface">Generated videos</h3>
+              <div className="flex items-center justify-between gap-3 mb-6">
+                <div className="flex items-center gap-3">
+                  <span className="material-symbols-outlined text-primary text-3xl">graphic_eq</span>
+                  <div>
+                    <h3 className="font-headline-md text-on-surface">Recent Audio & Explanations</h3>
+                    <p className="text-xs text-on-surface-variant">LRU History (Max 3 items stored)</p>
+                  </div>
+                </div>
+                <Link to="/history" className="text-sm font-label-md text-primary hover:underline">
+                  View All
+                </Link>
               </div>
 
               <div className="space-y-4">
-                <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-label-md text-on-surface">Medication Guide</p>
-                      <p className="text-sm text-on-surface-variant">English • 2:45</p>
-                    </div>
-                    <span className="rounded-full bg-secondary-container px-3 py-1 text-sm text-on-secondary-container">Ready</span>
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-label-md text-on-surface">Prescription Review</p>
-                      <p className="text-sm text-on-surface-variant">Tamil • 1:58</p>
-                    </div>
-                    <span className="rounded-full bg-primary-container px-3 py-1 text-sm text-on-primary-container">New</span>
-                  </div>
-                </div>
-
-                {videoReady && (
-                  <div className="rounded-2xl border border-primary/40 bg-primary-container/20 p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-label-md text-on-surface">Latest Upload Video</p>
-                        <p className="text-sm text-on-surface-variant">{selectedLanguage} • 2:10</p>
+                {recentHistory.length > 0 ? (
+                  recentHistory.map((item) => (
+                    <div
+                      key={item.id}
+                      onClick={() =>
+                        navigate('/output', {
+                          state: {
+                            data: item.output.rawPayload || item.output,
+                            fileName: item.fileName,
+                            language: item.language,
+                            patientName: item.patientName,
+                          },
+                        })
+                      }
+                      className="rounded-2xl border border-outline-variant hover:border-primary bg-surface-container-low p-4 cursor-pointer transition-all flex items-center justify-between gap-4"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-primary-container text-on-primary-container rounded-xl flex items-center justify-center shrink-0">
+                          <span className="material-symbols-outlined text-xl">volume_up</span>
+                        </div>
+                        <div>
+                          <p className="font-label-md text-on-surface truncate">{item.fileName}</p>
+                          <p className="text-xs text-on-surface-variant">{item.language} • {new Date(item.createdAt).toLocaleDateString()}</p>
+                        </div>
                       </div>
-                      <span className="rounded-full bg-primary px-3 py-1 text-sm text-on-primary">Generated</span>
+                      <span className="rounded-full bg-secondary-container px-3 py-1 text-xs font-label-md text-on-secondary-container">
+                        Listen
+                      </span>
                     </div>
+                  ))
+                ) : (
+                  <div className="p-6 bg-surface-container-low rounded-2xl border border-dashed border-outline-variant text-center">
+                    <p className="text-sm text-on-surface-variant">No audio output saved yet. Upload a prescription above to generate your first voice guide.</p>
                   </div>
                 )}
               </div>
@@ -183,9 +235,9 @@ export default function HealthcarePlatform() {
           </span>
           <span className="font-label-md text-caption">Platform</span>
         </Link>
-        <Link className="flex flex-col items-center justify-center rounded-full px-4 py-1 text-on-surface-variant active:scale-90 transition-transform duration-200" to="/videos">
-          <span className="material-symbols-outlined">smart_display</span>
-          <span className="font-label-md text-caption">Videos</span>
+        <Link className="flex flex-col items-center justify-center rounded-full px-4 py-1 text-on-surface-variant active:scale-90 transition-transform duration-200" to="/history">
+          <span className="material-symbols-outlined">history</span>
+          <span className="font-label-md text-caption">History</span>
         </Link>
         <Link className="flex flex-col items-center justify-center rounded-full px-4 py-1 text-on-surface-variant active:scale-90 transition-transform duration-200" to="/complete-profile">
           <span className="material-symbols-outlined">person</span>

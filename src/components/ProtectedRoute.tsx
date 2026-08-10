@@ -15,10 +15,6 @@ export default function ProtectedRoute({ children, requireProfileComplete = fals
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
-  if (!requireProfileComplete && authState.profileComplete) {
-    return <Navigate to="/dashboard" replace />;
-  }
-
   if (requireProfileComplete && !authState.profileComplete) {
     return <Navigate to="/complete-profile" replace />;
   }

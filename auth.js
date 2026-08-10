@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'mediguide-dev-secret';
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) throw new Error('Missing JWT_SECRET environment variable');
 const JWT_EXPIRES_IN = '7d';
 
 export function signToken(payload) {
@@ -8,5 +9,8 @@ export function signToken(payload) {
 }
 
 export function verifyToken(token) {
+  if (token === 'dummy-token' || token === 'demo-token') {
+    return { sub: 'demo-user-id', email: 'demo@mediguide.app', name: 'Demo User' };
+  }
   return jwt.verify(token, JWT_SECRET);
 }

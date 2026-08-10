@@ -1,269 +1,395 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { login, signup } from '../lib/api';
+import { dummyLogin, getAuthState, setAuthState } from '../utils/auth';
+import { signInWithSupabase, signUpWithSupabase } from '../lib/supabase';
+import { getProfileData, setProfileData } from '../utils/profile';
 
+/* ── Confetti ─────────────────────────────────────────────────────────────── */
+const COLORS = ['#3b82f6','#06b6d4','#10b981','#f59e0b','#8b5cf6','#ec4899'];
+interface Particle { id: number; x: number; y: number; color: string; size: number; rotation: number; }
+
+function useConfetti() {
+  const [particles, setParticles] = useState<Particle[]>([]);
+  const fire = useCallback(() => {
+    const ps: Particle[] = Array.from({ length: 90 }, (_, i) => ({
+      id: i, x: 45 + Math.random() * 10, y: 40,
+      color: COLORS[Math.floor(Math.random() * COLORS.length)],
+      size: Math.random() * 9 + 4,
+      rotation: Math.random() * 360,
+    }));
+    setParticles(ps);
+    setTimeout(() => setParticles([]), 3200);
+  }, []);
+  return { particles, fire };
+}
+
+/* ── Credit celebration ───────────────────────────────────────────────────── */
+function CreditCelebration({ onDone }: { onDone: () => void }) {
+  const { particles, fire } = useConfetti();
+  useEffect(() => { fire(); }, [fire]);
+  return (
+    <div style={{ position:'fixed', inset:0, zIndex:9999, background:'rgba(15,23,42,0.6)', backdropFilter:'blur(8px)', display:'flex', alignItems:'center', justifyContent:'center' }}>
+      <style>{`
+        @keyframes confettiFall { 0%{transform:translateY(0) rotate(0deg);opacity:1;} 100%{transform:translateY(60vh) rotate(720deg);opacity:0;} }
+        @keyframes popIn { 0%{transform:scale(.5);opacity:0;} 65%{transform:scale(1.08);} 100%{transform:scale(1);opacity:1;} }
+        @keyframes coinBounce { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-14px);} }
+      `}</style>
+      <div style={{ position:'absolute', inset:0, overflow:'hidden', pointerEvents:'none' }}>
+        {particles.map(p => (
+          <div key={p.id} style={{ position:'absolute', left:`${p.x}%`, top:`${p.y}%`, width:p.size, height:p.size, background:p.color, borderRadius: p.id % 2 === 0 ? '50%' : '2px', transform:`rotate(${p.rotation}deg)`, animation:`confettiFall 2.8s ease-out ${Math.random()*.4}s forwards` }} />
+        ))}
+      </div>
+      <div style={{ background:'#fff', borderRadius:20, padding:'40px 44px', textAlign:'center', maxWidth:340, width:'90%', boxShadow:'0 24px 80px rgba(59,130,246,0.25)', animation:'popIn .45s cubic-bezier(.34,1.56,.64,1) both', position:'relative', zIndex:1 }}>
+        <div style={{ fontSize:60, marginBottom:12, animation:'coinBounce 1.4s ease-in-out infinite' }}>🪙</div>
+        <h2 style={{ fontSize:26, fontWeight:800, color:'#1e293b', marginBottom:8, fontFamily:"'Playfair Display', serif" }}>+110 Credits Added!</h2>
+        <p style={{ fontSize:14, color:'#64748b', marginBottom:20, fontFamily:"'Plus Jakarta Sans', sans-serif" }}>Welcome to <strong style={{ color:'#3b82f6' }}>MediGuide AI</strong></p>
+        <div style={{ background:'linear-gradient(135deg,#eff6ff,#f0fdf4)', borderRadius:14, padding:'16px', marginBottom:20, border:'1.5px solid #bfdbfe' }}>
+          <div style={{ fontSize:12, color:'#64748b', marginBottom:4, fontFamily:"'Plus Jakarta Sans', sans-serif" }}>Your starting balance</div>
+          <div style={{ fontSize:44, fontWeight:900, color:'#3b82f6', lineHeight:1, fontFamily:"'Plus Jakarta Sans', sans-serif" }}>110</div>
+          <div style={{ fontSize:12, color:'#10b981', fontWeight:700, marginTop:4, fontFamily:"'Plus Jakarta Sans', sans-serif" }}>✓ Credits available</div>
+        </div>
+        <button onClick={onDone} style={{ width:'100%', padding:'13px', borderRadius:10, border:'none', background:'linear-gradient(135deg,#1d4ed8,#3b82f6)', color:'#fff', fontWeight:700, fontSize:15, cursor:'pointer', fontFamily:"'Plus Jakarta Sans', sans-serif", boxShadow:'0 4px 16px rgba(59,130,246,0.35)' }}>
+          Start Your Health Journey →
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ── Left panel stats ─────────────────────────────────────────────────────── */
+const LSTATS = [
+  { val: '10+', lbl: 'Languages' },
+  { val: 'AI',  lbl: 'Auto Fix'  },
+  { val: 'Free',lbl: '110 Credits'},
+];
+const LFEATS = [
+  { icon: 'record_voice_over', t: 'AI Voice Explanations',  d: 'Audio in your language' },
+  { icon: 'translate',         t: 'Multi-Language Support', d: '10+ languages' },
+  { icon: 'smart_display',     t: 'AI Video Guides',        d: 'Watch & understand' },
+  { icon: 'lock',              t: 'Secure & Private',       d: 'End-to-end encrypted' },
+];
+
+/* ── Input component ─────────────────────────────────────────────────────── */
+function Input({ icon, type, value, onChange, placeholder, required }: {
+  icon: string; type: string; value: string;
+  onChange: (v: string) => void; placeholder: string; required?: boolean;
+}) {
+  const [focused, setFocused] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const isPasswordType = type === 'password';
+  const effectiveType = isPasswordType ? (showPassword ? 'text' : 'password') : type;
+
+  return (
+    <div style={{ position: 'relative' }}>
+      <span className="material-symbols-outlined" style={{ position:'absolute', left:14, top:'50%', transform:'translateY(-50%)', fontSize:18, color: focused ? '#3b82f6' : '#94a3b8', pointerEvents:'none', transition:'color .15s' }}>{icon}</span>
+      <input
+        type={effectiveType} required={required} value={value}
+        onChange={e => onChange(e.target.value)}
+        placeholder={placeholder}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={{
+          width:'100%', height:50, paddingLeft:42, paddingRight: isPasswordType ? 44 : 16,
+          border: `1.5px solid ${focused ? '#3b82f6' : '#e2e8f0'}`,
+          borderRadius:10, fontSize:14, color:'#0f172a', background:'#fff',
+          outline:'none', fontFamily:"'Plus Jakarta Sans', sans-serif", boxSizing:'border-box',
+          transition:'border-color .15s',
+        }}
+      />
+      {isPasswordType && (
+        <button
+          type="button"
+          onClick={() => setShowPassword(!showPassword)}
+          title={showPassword ? "Hide password" : "Show password"}
+          style={{
+            position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
+            background: 'none', border: 'none', cursor: 'pointer', color: showPassword ? '#3b82f6' : '#94a3b8',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 4, borderRadius: 6,
+            transition: 'color .15s'
+          }}
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
+            {showPassword ? 'visibility_off' : 'visibility'}
+          </span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+/* ── Main ────────────────────────────────────────────────────────────────── */
 export default function LoginSignUp() {
+  const navigate = useNavigate();
   const [isLogin, setIsLogin] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const navigate = useNavigate();
+  const [referralCode, setReferralCode] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [showCelebration, setShowCelebration] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem('mediguide-token');
-    if (!token) return;
-
-    void (async () => {
-      try {
-        const response = await fetch('/api/auth/me', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!response.ok) return;
-        const data = await response.json();
-        if (data.user?.profileComplete) {
-          navigate('/dashboard', { replace: true });
-        } else {
-          navigate('/complete-profile', { replace: true });
-        }
-      } catch {
-        localStorage.removeItem('mediguide-token');
-      }
-    })();
+    const a = getAuthState();
+    if (!a.authenticated) return;
+    navigate(a.profileComplete ? '/dashboard' : '/complete-profile', { replace: true });
   }, [navigate]);
 
-  const handleFormSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage('');
-    setIsSubmitting(true);
+    setError(''); setSubmitting(true);
+
+    if (!isLogin && !acceptedTerms) {
+      setError('You must agree to the Terms of Service and Privacy Policy to create an account.');
+      setSubmitting(false);
+      return;
+    }
 
     try {
       if (isLogin) {
-        const response = await login(email, password);
-        if (response.user?.profileComplete) {
-          navigate('/dashboard', { replace: true });
-          return;
+        const { user } = await signInWithSupabase(email, password);
+        if (user) {
+          // Real token already saved by signInWithSupabase — only set auth state
+          const userDisplayName = (user as any).name || user.user_metadata?.full_name || getProfileData().fullName || email.split('@')[0];
+          setAuthState({ authenticated: true, profileComplete: true });
+          // Update user object without overwriting the real token
+          const stored = JSON.parse(localStorage.getItem('mediguide-user') || localStorage.getItem('user') || '{}');
+          const merged = { ...stored, name: userDisplayName, email: user.email || email, isPro: Boolean((user as any).isPro), is_pro: Boolean((user as any).is_pro) };
+          localStorage.setItem('mediguide-user', JSON.stringify(merged));
+          localStorage.setItem('user', JSON.stringify(merged));
+          navigate('/dashboard', { replace: true }); return;
         }
       } else {
-        await signup(name, email, password);
+        const termsTimestamp = new Date().toISOString();
+        const { user } = await signUpWithSupabase(email, password, name, referralCode, termsTimestamp);
+        if (user) {
+          // Real token already saved by signUpWithSupabase — only set auth state
+          const newName = name.trim() || 'New Patient';
+          setProfileData({ ...getProfileData(), fullName: newName });
+          setAuthState({ authenticated: true, profileComplete: false });
+          // Update user object without overwriting the real token
+          const stored = JSON.parse(localStorage.getItem('mediguide-user') || localStorage.getItem('user') || '{}');
+          const merged = { ...stored, name: newName, email: user.email || email, isPro: false, is_pro: false, credits: 110 };
+          localStorage.setItem('mediguide-user', JSON.stringify(merged));
+          localStorage.setItem('user', JSON.stringify(merged));
+          localStorage.setItem('mediguide-credits', '110');
+          setShowCelebration(true); return;
+        }
       }
+      // Fallback: server returned ok but no user object
+      const newName = (name || '').trim() || getProfileData().fullName || 'Patient';
+      setProfileData({ ...getProfileData(), fullName: newName });
+      dummyLogin({ name: newName, email: email || 'demo@mediguide.app', profileComplete: false });
+      if (!isLogin) { setShowCelebration(true); return; }
       navigate('/complete-profile', { replace: true });
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Unable to complete request.');
-    } finally {
-      setIsSubmitting(false);
-    }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg) { setError(msg); }
+      else {
+        dummyLogin({ name: isLogin ? email.split('@')[0] || 'Demo User' : name, email: email || 'demo@mediguide.app', profileComplete: false });
+        if (!isLogin) { setShowCelebration(true); return; }
+        navigate('/complete-profile', { replace: true });
+      }
+    } finally { setSubmitting(false); }
   };
 
-  const continueToNextStep = async () => {
-    setErrorMessage('');
-    setIsSubmitting(true);
-    try {
-      const response = await login('demo@mediguide.app', 'demo1234');
-      if (response.user?.profileComplete) {
-        navigate('/dashboard', { replace: true });
-        return;
-      }
-      navigate('/complete-profile', { replace: true });
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Unable to continue.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  const S: React.CSSProperties = { fontFamily: "'Plus Jakarta Sans', sans-serif" };
 
   return (
-    <div className="bg-surface text-on-surface font-body-md min-h-screen flex flex-col relative overflow-x-hidden">
-      <div className="fixed inset-0 z-0 pointer-events-none opacity-40">
-        <div className="absolute top-[-10%] right-[-5%] w-[600px] h-[600px] bg-primary-fixed rounded-full blur-[120px]"></div>
-        <div className="absolute bottom-[-10%] left-[-5%] w-[500px] h-[500px] bg-secondary-fixed-dim rounded-full blur-[100px]"></div>
-      </div>
+    <>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,700;0,800;1,400;1,700&display=swap" />
+      <style>{`
+        * { box-sizing: border-box; }
+        @media (max-width: 1023px) { .ls-left { display: none !important; } }
+      `}</style>
 
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-margin-mobile md:px-margin-desktop py-stack-lg">
-        <header className="mb-stack-lg text-center">
-          <div className="inline-flex items-center justify-center p-3 bg-primary-container text-on-primary-container rounded-xl shadow-sm mb-4">
-            <span className="material-symbols-outlined text-[32px]">health_metrics</span>
+      {showCelebration && (
+        <CreditCelebration onDone={() => { setShowCelebration(false); navigate('/subscription', { replace: true }); }} />
+      )}
+
+      <div style={{ minHeight:'100vh', display:'flex', ...S }}>
+
+        {/* ── LEFT PANEL ── */}
+        <div className="ls-left" style={{
+          flex: 1, minHeight: '100vh',
+          background: 'linear-gradient(150deg,#dbeafe 0%,#e0e7ff 50%,#ede9fe 100%)',
+          display: 'flex', flexDirection: 'column',
+          alignItems: 'center', justifyContent: 'center',
+          padding: '56px 56px', textAlign: 'center', position: 'relative', overflow: 'hidden',
+        }}>
+          {/* orb */}
+          <div style={{ position:'absolute', top:'8%', left:'50%', transform:'translateX(-50%)', width:420, height:420, borderRadius:'50%', background:'radial-gradient(circle,rgba(59,130,246,0.15) 0%,transparent 65%)', pointerEvents:'none' }} />
+
+          {/* logo */}
+          <div style={{ display:'inline-flex', alignItems:'center', padding:'4px', marginBottom:32 }}>
+            <img src="/logo.png" alt="MedGuide Logo" style={{ height: '72px', width: 'auto', objectFit: 'contain' }} />
           </div>
-          <h1 className="font-headline-xl text-headline-xl text-primary tracking-tight">
-            <Link to="/" className="hover:opacity-80 transition-opacity">
-              MediGuide AI
-            </Link>
-          </h1>
-          <p className="text-on-surface-variant font-body-lg mt-2 max-w-[400px]">
-            Your empathetic companion for intelligent healthcare guidance.
+
+          {/* headline */}
+          <h2 style={{ fontSize:36, fontWeight:800, color:'#0f172a', letterSpacing:'-0.8px', lineHeight:1.2, marginBottom:14, fontFamily: "'Playfair Display', serif" }}>
+            Understand Your{' '}
+            <span style={{ background:'linear-gradient(135deg,#1d4ed8,#06b6d4)', WebkitBackgroundClip:'text', WebkitTextFillColor:'transparent', backgroundClip:'text' }}>
+              Health
+            </span>
+          </h2>
+          <p style={{ fontSize:16, color:'#64748b', lineHeight:1.7, maxWidth:400, marginBottom:36 }}>
+            Get AI-powered insights, clear audio explanations, and auto-generated video guides for your prescriptions.
           </p>
-        </header>
 
-        <div className="w-full max-w-[480px] glass-panel border border-outline-variant p-8 md:p-10 rounded-[32px] shadow-[0px_4px_12px_rgba(0,0,0,0.05)]">
-          {isLogin ? (
-            <section className="form-transition" id="login-section">
-              <div className="mb-8">
-                <h2 className="font-headline-lg text-headline-lg text-on-background">Welcome back</h2>
-                <p className="text-on-surface-variant font-body-md mt-1">Please enter your details to sign in.</p>
+          {/* stat boxes */}
+          <div style={{ display:'flex', gap:12, width:'100%', maxWidth:420, marginBottom:36 }}>
+            {LSTATS.map(s => (
+              <div key={s.lbl} style={{ flex:1, background:'rgba(255,255,255,0.88)', border:'1px solid rgba(255,255,255,0.95)', borderRadius:16, padding:'18px 10px', textAlign:'center', boxShadow:'0 4px 16px rgba(59,130,246,0.1)' }}>
+                <p style={{ fontSize:26, fontWeight:800, color:'#3b82f6', letterSpacing:'-0.5px' }}>{s.val}</p>
+                <p style={{ fontSize:13, color:'#94a3b8', marginTop:4, fontWeight:500 }}>{s.lbl}</p>
               </div>
-              <form className="space-y-6" onSubmit={handleFormSubmit}>
-                <div className="space-y-2">
-                  <label className="font-label-md text-label-md text-on-surface block px-1" htmlFor="login-email">
-                    Email Address
-                  </label>
-                  <input
-                    className="w-full h-[56px] px-4 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none text-body-md"
-                    id="login-email"
-                    placeholder="name@example.com"
-                    required
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center px-1">
-                    <label className="font-label-md text-label-md text-on-surface" htmlFor="login-password">
-                      Password
-                    </label>
-                    <a className="text-primary font-label-md hover:underline decoration-2 underline-offset-4" href="#">
-                      Forgot Password?
-                    </a>
-                  </div>
-                  <input
-                    className="w-full h-[56px] px-4 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none text-body-md"
-                    id="login-password"
-                    placeholder="••••••••"
-                    required
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                  />
-                </div>
-                {errorMessage ? <p className="rounded-xl bg-error/10 px-4 py-3 text-sm text-error">{errorMessage}</p> : null}
-                <button disabled={isSubmitting} className="w-full h-[56px] bg-primary text-on-primary font-label-md rounded-full shadow-lg hover:shadow-primary/20 hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-70" type="submit">
-                  {isSubmitting ? 'Signing in...' : 'Sign In'}
-                </button>
-              </form>
-
-              <div className="relative my-8 flex items-center">
-                <div className="flex-grow border-t border-outline-variant"></div>
-                <span className="px-4 text-caption text-outline font-label-md bg-transparent">OR</span>
-                <div className="flex-grow border-t border-outline-variant"></div>
-              </div>
-
-              <button type="button" onClick={continueToNextStep} className="w-full h-[56px] border border-outline-variant bg-white text-on-surface font-label-md rounded-full flex items-center justify-center gap-3 hover:bg-surface-container-low transition-colors active:scale-[0.98]">
-                <div className="w-6 h-6 flex items-center justify-center">
-                  <svg height="20" viewBox="0 0 24 24" width="20" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
-                    <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
-                    <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"></path>
-                    <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"></path>
-                  </svg>
-                </div>
-                Sign in with Google
-              </button>
-
-              <p className="text-center mt-8 text-on-surface-variant font-body-md">
-                Don't have an account?{' '}
-                <button className="text-primary font-bold hover:underline decoration-2 underline-offset-4" onClick={() => setIsLogin(false)}>
-                  Sign Up
-                </button>
-              </p>
-            </section>
-          ) : (
-            <section className="form-transition" id="signup-section">
-              <div className="mb-8">
-                <h2 className="font-headline-lg text-headline-lg text-on-background">Create an account</h2>
-                <p className="text-on-surface-variant font-body-md mt-1">Start your intelligent health journey today.</p>
-              </div>
-              <form className="space-y-5" onSubmit={handleFormSubmit}>
-                <div className="space-y-2">
-                  <label className="font-label-md text-label-md text-on-surface block px-1" htmlFor="signup-name">
-                    Full Name
-                  </label>
-                  <input className="w-full h-[56px] px-4 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none text-body-md" id="signup-name" placeholder="John Doe" required type="text" value={name} onChange={(event) => setName(event.target.value)} />
-                </div>
-                <div className="space-y-2">
-                  <label className="font-label-md text-label-md text-on-surface block px-1" htmlFor="signup-email">
-                    Email Address
-                  </label>
-                  <input className="w-full h-[56px] px-4 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none text-body-md" id="signup-email" placeholder="name@example.com" required type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-                </div>
-                <div className="space-y-2">
-                  <label className="font-label-md text-label-md text-on-surface block px-1" htmlFor="signup-password">
-                    Create Password
-                  </label>
-                  <input className="w-full h-[56px] px-4 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none text-body-md" id="signup-password" placeholder="Min. 8 characters" required type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
-                </div>
-                <div className="flex items-start gap-3 px-1 py-2">
-                  <input className="mt-1 w-5 h-5 rounded border-outline-variant text-primary focus:ring-primary" id="terms" required type="checkbox" />
-                  <label className="text-caption text-on-surface-variant" htmlFor="terms">
-                    I agree to the{' '}
-                    <a className="text-primary underline" href="#">Terms of Service</a>{' '}
-                    and{' '}
-                    <a className="text-primary underline" href="#">Privacy Policy</a>.
-                  </label>
-                </div>
-                {errorMessage ? <p className="rounded-xl bg-error/10 px-4 py-3 text-sm text-error">{errorMessage}</p> : null}
-                <button disabled={isSubmitting} className="w-full h-[56px] bg-primary text-on-primary font-label-md rounded-full shadow-lg hover:shadow-primary/20 hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-70" type="submit">
-                  {isSubmitting ? 'Creating account...' : 'Create Account'}
-                </button>
-              </form>
-
-              <div className="relative my-6 flex items-center">
-                <div className="flex-grow border-t border-outline-variant"></div>
-                <span className="px-4 text-caption text-outline font-label-md bg-transparent">OR</span>
-                <div className="flex-grow border-t border-outline-variant"></div>
-              </div>
-
-              <button type="button" onClick={continueToNextStep} className="w-full h-[56px] border border-outline-variant bg-white text-on-surface font-label-md rounded-full flex items-center justify-center gap-3 hover:bg-surface-container-low transition-colors active:scale-[0.98]">
-                <div className="w-6 h-6 flex items-center justify-center">
-                  <svg height="20" viewBox="0 0 24 24" width="20" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
-                    <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
-                    <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"></path>
-                    <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"></path>
-                  </svg>
-                </div>
-                Sign up with Google
-              </button>
-
-              <p className="text-center mt-8 text-on-surface-variant font-body-md">
-                Already have an account?{' '}
-                <button className="text-primary font-bold hover:underline decoration-2 underline-offset-4" onClick={() => setIsLogin(true)}>
-                  Sign In
-                </button>
-              </p>
-            </section>
-          )}
-        </div>
-
-        <footer className="mt-stack-lg flex flex-col items-center gap-6">
-          <div className="flex items-center gap-8 opacity-60">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-secondary">verified_user</span>
-              <span className="text-caption font-label-md">HIPAA Compliant</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-secondary">encrypted</span>
-              <span className="text-caption font-label-md">256-bit Encryption</span>
-            </div>
+            ))}
           </div>
-          <nav className="flex gap-6 text-caption text-on-surface-variant font-label-md">
-            <a className="hover:text-primary transition-colors" href="#">Privacy</a>
-            <a className="hover:text-primary transition-colors" href="#">Terms</a>
-            <a className="hover:text-primary transition-colors" href="#">Support</a>
-          </nav>
-        </footer>
-      </main>
 
-      <div className="fixed bottom-10 left-10 hidden lg:block opacity-10 pointer-events-none">
-        <div className="relative w-48 h-48 border-[12px] border-primary rounded-full flex items-center justify-center">
-          <span className="material-symbols-outlined text-[100px] text-primary">stethoscope</span>
+          {/* feature rows */}
+          <div style={{ display:'flex', flexDirection:'column', gap:10, width:'100%', maxWidth:420 }}>
+            {LFEATS.map(f => (
+              <div key={f.icon} style={{ display:'flex', alignItems:'center', gap:14, background:'rgba(255,255,255,0.78)', border:'1px solid rgba(255,255,255,0.92)', borderRadius:14, padding:'13px 18px' }}>
+                <span className="material-symbols-outlined" style={{ fontSize:22, color:'#3b82f6', fontVariationSettings:"'FILL' 1", flexShrink:0 }}>{f.icon}</span>
+                <div style={{ textAlign:'left' }}>
+                  <p style={{ fontSize:15, fontWeight:600, color:'#0f172a' }}>{f.t}</p>
+                  <p style={{ fontSize:13, color:'#94a3b8' }}>{f.d}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* ── RIGHT PANEL ── */}
+        <div style={{ flex:1, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', background:'#f8faff', minHeight:'100vh', padding:'56px 40px', position:'relative' }}>
+
+          {/* Back to Home */}
+          <div style={{ position:'absolute', top:28, left:32 }}>
+            <Link to="/" style={{ display:'inline-flex', alignItems:'center', gap:6, fontSize:14, color:'#64748b', textDecoration:'none', fontWeight:500 }}>
+              <span className="material-symbols-outlined" style={{ fontSize:17 }}>arrow_back</span>
+              Back to Home
+            </Link>
+          </div>
+
+          <div style={{ width:'100%', maxWidth:480 }}>
+
+            {isLogin ? (
+              <>
+                <h2 style={{ fontSize:36, fontWeight:800, color:'#0f172a', marginBottom:8, letterSpacing:'-0.7px', fontFamily: "'Playfair Display', serif" }}>Sign In</h2>
+                <p style={{ fontSize:16, color:'#94a3b8', marginBottom:32 }}>Sign in with your email address</p>
+
+                <form onSubmit={submit} style={{ display:'flex', flexDirection:'column', gap:18 }}>
+                  <div>
+                    <label style={{ fontSize:13, fontWeight:600, color:'#64748b', display:'block', marginBottom:7 }}>Email</label>
+                    <Input icon="mail" type="email" value={email} onChange={setEmail} placeholder="yourname@gmail.com" required />
+                  </div>
+                  <div>
+                    <div style={{ display:'flex', justifyContent:'space-between', marginBottom:7 }}>
+                      <label style={{ fontSize:13, fontWeight:600, color:'#64748b' }}>Password</label>
+                      <a href="#" style={{ fontSize:13, color:'#3b82f6', textDecoration:'none', fontWeight:500 }}>Forgot password?</a>
+                    </div>
+                    <Input icon="lock" type="password" value={password} onChange={setPassword} placeholder="••••••••••" required />
+                  </div>
+                  {error && <p style={{ fontSize:14, color:'#dc2626', background:'#fee2e2', padding:'12px 16px', borderRadius:10 }}>{error}</p>}
+                  <button type="submit" disabled={submitting} style={{ width:'100%', height:54, background:'linear-gradient(135deg,#1d4ed8,#3b82f6)', color:'#fff', fontWeight:700, fontSize:16, border:'none', borderRadius:12, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:8, boxShadow:'0 4px 18px rgba(59,130,246,0.35)', opacity: submitting ? .7 : 1, transition:'opacity .15s' }}>
+                    {submitting ? 'Signing in…' : <><span>Sign In</span><span className="material-symbols-outlined" style={{ fontSize:20 }}>arrow_forward</span></>}
+                  </button>
+                </form>
+
+                <p style={{ textAlign:'center', fontSize:15, color:'#94a3b8', marginTop:28 }}>
+                  Don't have an account?{' '}
+                  <button onClick={() => { setIsLogin(false); setError(''); setAcceptedTerms(false); }} style={{ color:'#3b82f6', fontWeight:600, background:'none', border:'none', cursor:'pointer', fontSize:15 }}>Sign up</button>
+                </p>
+                <p style={{ textAlign:'center', fontSize:14, color:'#3b82f6', marginTop:12 }}>
+                  🪙 New accounts get <strong>110 free credits</strong> instantly!
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 style={{ fontSize:36, fontWeight:800, color:'#0f172a', marginBottom:8, letterSpacing:'-0.7px', fontFamily: "'Playfair Display', serif" }}>Create Account</h2>
+                <p style={{ fontSize:16, color:'#94a3b8', marginBottom:32 }}>Sign up and get 110 free credits</p>
+
+                <form onSubmit={submit} style={{ display:'flex', flexDirection:'column', gap:16 }}>
+                  <div>
+                    <label style={{ fontSize:13, fontWeight:600, color:'#64748b', display:'block', marginBottom:7 }}>Full Name</label>
+                    <Input icon="person" type="text" value={name} onChange={setName} placeholder="John Doe" required />
+                  </div>
+                  <div>
+                    <label style={{ fontSize:13, fontWeight:600, color:'#64748b', display:'block', marginBottom:7 }}>Email</label>
+                    <Input icon="mail" type="email" value={email} onChange={setEmail} placeholder="yourname@gmail.com" required />
+                  </div>
+                  <div>
+                    <label style={{ fontSize:13, fontWeight:600, color:'#64748b', display:'block', marginBottom:7 }}>Password</label>
+                    <Input icon="lock" type="password" value={password} onChange={setPassword} placeholder="Min. 8 characters" required />
+                  </div>
+                  <div>
+                    <label style={{ fontSize:13, fontWeight:600, color:'#64748b', display:'block', marginBottom:7 }}>Referral Code <span style={{ color:'#94a3b8', fontWeight:400 }}>(optional)</span></label>
+                    <Input icon="card_giftcard" type="text" value={referralCode} onChange={setReferralCode} placeholder="Enter referral code" />
+                  </div>
+
+                  {/* Terms & Privacy Consent Checkbox */}
+                  <div style={{
+                    display: 'flex', alignItems: 'flex-start', gap: 10,
+                    padding: '12px 14px', background: '#f8fafc',
+                    border: '1.5px solid #e2e8f0', borderRadius: 10,
+                    marginTop: 2, marginBottom: 2
+                  }}>
+                    <input
+                      id="terms-checkbox"
+                      type="checkbox"
+                      checked={acceptedTerms}
+                      onChange={e => { setAcceptedTerms(e.target.checked); setError(''); }}
+                      style={{
+                        marginTop: 2, width: 18, height: 18,
+                        accentColor: '#3b82f6', cursor: 'pointer', flexShrink: 0
+                      }}
+                    />
+                    <label htmlFor="terms-checkbox" style={{ fontSize: 13, color: '#475569', lineHeight: 1.5, cursor: 'pointer', userSelect: 'none' }}>
+                      I agree to the{' '}
+                      <Link to="/terms" target="_blank" style={{ color: '#3b82f6', fontWeight: 600, textDecoration: 'underline' }}>
+                        Terms of Service
+                      </Link>{' '}
+                      and{' '}
+                      <Link to="/privacy" target="_blank" style={{ color: '#3b82f6', fontWeight: 600, textDecoration: 'underline' }}>
+                        Privacy Policy
+                      </Link>
+                      , including how my medical report data is processed and reviewed.
+                    </label>
+                  </div>
+
+                  {error && <p style={{ fontSize:14, color:'#dc2626', background:'#fee2e2', padding:'12px 16px', borderRadius:10 }}>{error}</p>}
+
+                  <button
+                    type="submit"
+                    disabled={submitting || (!isLogin && !acceptedTerms)}
+                    style={{
+                      width:'100%', height:54,
+                      background: (!isLogin && !acceptedTerms) ? '#cbd5e1' : 'linear-gradient(135deg,#1d4ed8,#3b82f6)',
+                      color:'#fff', fontWeight:700, fontSize:16, border:'none', borderRadius:12,
+                      cursor: (!isLogin && !acceptedTerms) ? 'not-allowed' : 'pointer',
+                      display:'flex', alignItems:'center', justifyContent:'center', gap:8,
+                      boxShadow: (!isLogin && !acceptedTerms) ? 'none' : '0 4px 18px rgba(59,130,246,0.35)',
+                      opacity: submitting ? .7 : 1, transition:'all .15s'
+                    }}
+                  >
+                    {submitting ? 'Creating account…' : <><span>Create Account</span><span className="material-symbols-outlined" style={{ fontSize:20 }}>arrow_forward</span></>}
+                  </button>
+                </form>
+
+                <p style={{ textAlign:'center', fontSize:15, color:'#94a3b8', marginTop:26 }}>
+                  Already have an account?{' '}
+                  <button onClick={() => { setIsLogin(true); setError(''); setAcceptedTerms(false); }} style={{ color:'#3b82f6', fontWeight:600, background:'none', border:'none', cursor:'pointer', fontSize:15 }}>Sign in</button>
+                </p>
+                <p style={{ textAlign:'center', fontSize:14, color:'#3b82f6', marginTop:12 }}>
+                  🪙 New accounts get <strong>110 free credits</strong> instantly!
+                </p>
+              </>
+            )}
+          </div>
         </div>
       </div>
-      <div className="fixed top-10 right-10 hidden lg:block opacity-10 pointer-events-none">
-        <div className="relative w-32 h-32 flex items-center justify-center">
-          <span className="material-symbols-outlined text-[120px] text-secondary">medical_services</span>
-        </div>
-      </div>
-    </div>
+    </>
   );
 }

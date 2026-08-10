@@ -1,52 +1,93 @@
 export type PatientProfile = {
   fullName: string;
-  age: string;
+  phoneNumber: string;
   gender: string;
-  preferredLanguage: string;
+  dateOfBirth: string;
+  bloodType: string;
   conditions: string[];
   allergies: string;
   emergencyContactName: string;
   emergencyContactPhone: string;
-  medicationAlerts: boolean;
-  dailyHealthTips: boolean;
-  dailyAIReport: boolean;
+  preferredLanguage: string;
+  voiceStyle: string;
+  explanationLevel: string;
+  notificationsEnabled: boolean;
+  age?: string;
+  medicationAlerts?: boolean;
+  dailyHealthTips?: boolean;
+  dailyAIReport?: boolean;
 };
 
 const PROFILE_STORAGE_KEY = 'mediguide-profile-data';
 
 const defaultProfile: PatientProfile = {
-  fullName: 'Aisha Rahman',
-  age: '28',
-  gender: 'Female',
+  fullName: '',
+  phoneNumber: '',
+  gender: '',
+  dateOfBirth: '',
+  bloodType: '',
+  conditions: [],
+  allergies: '',
+  emergencyContactName: '',
+  emergencyContactPhone: '',
   preferredLanguage: 'English',
-  conditions: ['Type 2 Diabetes', 'Hypertension'],
-  allergies: 'Penicillin, peanuts',
-  emergencyContactName: 'Arun Perera',
-  emergencyContactPhone: '+94 71 234 5678',
+  voiceStyle: 'Male · Calm',
+  explanationLevel: 'Standard',
+  notificationsEnabled: true,
+  age: '',
   medicationAlerts: true,
   dailyHealthTips: true,
   dailyAIReport: true,
 };
+
+function formatDisplayName(raw: string): string {
+  if (!raw) return '';
+  if (raw.includes('@')) {
+    raw = raw.split('@')[0];
+  }
+  const clean = raw.replace(/[0-9]+$/g, '').trim() || raw;
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
+}
 
 export function getProfileData(): PatientProfile {
   if (typeof window === 'undefined') {
     return defaultProfile;
   }
 
+  let loggedInName = '';
+  try {
+    const rawUser = window.localStorage.getItem('mediguide-user') || window.localStorage.getItem('user');
+    if (rawUser) {
+      const u = JSON.parse(rawUser);
+      loggedInName = u.profile?.fullName || u.profile?.full_name || u.full_name || u.name || '';
+    }
+  } catch { /* ignore */ }
+
   try {
     const savedProfile = window.localStorage.getItem(PROFILE_STORAGE_KEY);
     if (!savedProfile) {
-      return defaultProfile;
+      return {
+        ...defaultProfile,
+        fullName: loggedInName ? formatDisplayName(loggedInName) : 'Patient',
+      };
     }
 
     const parsed = JSON.parse(savedProfile) as Partial<PatientProfile>;
+    const finalName = (parsed.fullName && parsed.fullName.trim()) 
+      ? parsed.fullName.trim() 
+      : (loggedInName ? formatDisplayName(loggedInName) : 'Patient');
+
     return {
       ...defaultProfile,
       ...parsed,
-      conditions: Array.isArray(parsed.conditions) ? parsed.conditions : defaultProfile.conditions,
+      fullName: finalName,
+      conditions: Array.isArray(parsed.conditions) ? parsed.conditions : [],
     };
   } catch {
-    return defaultProfile;
+    return {
+      ...defaultProfile,
+      fullName: loggedInName ? formatDisplayName(loggedInName) : 'Patient',
+    };
   }
 }
 
@@ -56,6 +97,21 @@ export function setProfileData(profile: PatientProfile) {
   }
 
   window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+
+  try {
+    const rawUser = window.localStorage.getItem('mediguide-user') || window.localStorage.getItem('user');
+    if (rawUser) {
+      const u = JSON.parse(rawUser);
+      u.name = profile.fullName;
+      u.full_name = profile.fullName;
+      if (u.profile) {
+        u.profile.fullName = profile.fullName;
+        u.profile.full_name = profile.fullName;
+      }
+      window.localStorage.setItem('mediguide-user', JSON.stringify(u));
+      window.localStorage.setItem('user', JSON.stringify(u));
+    }
+  } catch { /* ignore */ }
 }
 
 export function clearProfileData() {

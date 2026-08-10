@@ -16,10 +16,6 @@ export default function CompleteProfile() {
       navigate('/login', { replace: true });
       return;
     }
-
-    if (authState.profileComplete) {
-      navigate('/dashboard', { replace: true });
-    }
   }, [navigate]);
 
   const handleAddCondition = (e: React.MouseEvent) => {
@@ -273,7 +269,7 @@ export default function CompleteProfile() {
             </div>
           </aside>
 
-          <div className="fixed bottom-0 left-0 w-full bg-white/80 backdrop-blur-md border-t border-outline-variant z-40 py-6">
+          <div className="fixed bottom-0 left-0 w-full bg-surface/90 backdrop-blur-md border-t border-outline-variant z-40 py-6">
             <div className="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop flex flex-col md:flex-row items-center justify-between gap-4">
               <p className="text-caption font-label-md text-on-surface-variant md:max-w-md text-center md:text-left">
                 By clicking "Save Profile", you agree to our Health Data Privacy Policy and AI Terms of Service.
